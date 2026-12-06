@@ -76,12 +76,12 @@ dockers_v2:
       "org.opencontainers.image.revision": "{{ .FullCommit }}"
       "org.opencontainers.image.licenses": "MIT"
     annotations:
-      "index,manifest:org.opencontainers.image.title": "{{ .ProjectName }}"
-      "index,manifest:org.opencontainers.image.description": "Single-binary Go egress gateway for Cloudflare Workers over cloudflared with NIC binding and RFC 8484 DoH"
-      "index,manifest:org.opencontainers.image.source": "https://github.com/{{ if .Env.GHCR_OWNER }}{{ .Env.GHCR_OWNER }}{{ else }}sudogeeker{{ end }}/cfworker-online"
-      "index,manifest:org.opencontainers.image.version": "{{ .Version }}"
-      "index,manifest:org.opencontainers.image.revision": "{{ .FullCommit }}"
-      "index,manifest:org.opencontainers.image.licenses": "MIT"
+      "manifest:org.opencontainers.image.title": "{{ .ProjectName }}"
+      "manifest:org.opencontainers.image.description": "Single-binary Go egress gateway for Cloudflare Workers over cloudflared with NIC binding and RFC 8484 DoH"
+      "manifest:org.opencontainers.image.source": "https://github.com/{{ if .Env.GHCR_OWNER }}{{ .Env.GHCR_OWNER }}{{ else }}sudogeeker{{ end }}/cfworker-online"
+      "manifest:org.opencontainers.image.version": "{{ .Version }}"
+      "manifest:org.opencontainers.image.revision": "{{ .FullCommit }}"
+      "manifest:org.opencontainers.image.licenses": "MIT"
 
 changelog:
   sort: asc
