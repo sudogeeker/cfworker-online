@@ -1,0 +1,26 @@
+# Binaries & release outputs
+/bin/
+/dist/
+/cfworker-online
+/cfworker-online.exe
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+
+# Local secrets & runtime configs (never commit real secrets!)
+.env
+config.yaml
+cloudflared.yaml
+*.pem
+*.key
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

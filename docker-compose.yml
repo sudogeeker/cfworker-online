@@ -1,0 +1,66 @@
+# Production Docker Compose stack for cfworker-online (+ optional cloudflared sidecar).
+#
+# Quickstart:
+#   1. cp config.example.yaml config.yaml   # edit egress.interface (e.g. "eth0") & allowlist
+#   2. cp .env.example .env                 # set CFWO_BEARER_TOKEN, CFWO_HMAC_SECRET, etc.
+#   3. docker compose up -d                 # start gateway only
+#      docker compose --profile tunnel up -d # start gateway + cloudflared sidecar
+#
+# Note on Linux NIC binding:
+#   `network_mode: host` allows cfworker-online to see and bind directly to the host's
+#   physical NIC (e.g. campus Ethernet `eth0`) while keeping the HTTP listener strictly
+#   on loopback `127.0.0.1:8788`. `CAP_NET_RAW` is the minimum Linux capability needed
+#   for `SO_BINDTODEVICE` when `egress.strict_bind: true`.
+
+services:
+  cfworker-online:
+    image: ghcr.io/sudogeeker/cfworker-online:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cfworker-online
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CFWO_BEARER_TOKEN: ${CFWO_BEARER_TOKEN:-}
+      CFWO_HMAC_SECRET: ${CFWO_HMAC_SECRET:-}
+      CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
+    volumes:
+      - ./config.yaml:/etc/cfworker-online/config.yaml:ro
+    command: ["run", "-c", "/etc/cfworker-online/config.yaml"]
+    healthcheck:
+      test: ["/usr/local/bin/cfworker-online", "healthcheck", "--url", "http://127.0.0.1:8788/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # Optional Cloudflare Tunnel sidecar (enable with: docker compose --profile tunnel up -d)
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cfworker-online-cloudflared
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      cfworker-online:
+        condition: service_healthy
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    # Alternative: use a local credentials/config YAML instead of --token:
+    # command: tunnel --no-autoupdate --config /etc/cloudflared/config.yaml run
+    # volumes:
+    #   - ./cloudflared.yaml:/etc/cloudflared/config.yaml:ro
+    #   - ./cloudflared-creds:/etc/cloudflared:ro

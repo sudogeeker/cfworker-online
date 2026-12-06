@@ -1,0 +1,14 @@
+# Example cloudflared tunnel configuration for cfworker-online
+# Pair with a Cloudflare Access Self-Hosted Application protected by a Service Token.
+
+tunnel: "<YOUR-TUNNEL-UUID>"
+credentials-file: "/etc/cloudflared/<YOUR-TUNNEL-UUID>.json"
+
+ingress:
+  - hostname: "egress.yourdomain.com"
+    service: "http://127.0.0.1:8788"
+    originRequest:
+      noTLSVerify: false
+      connectTimeout: 10s
+      keepAliveTimeout: 90s
+  - service: "http_status:404"

@@ -1,0 +1,11 @@
+.git
+.github
+.gitignore
+.env
+bin/
+dist/
+coverage.out
+*.exe
+*.test
+config.yaml
+cloudflared.yaml

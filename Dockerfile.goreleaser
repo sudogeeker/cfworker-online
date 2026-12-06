@@ -1,0 +1,16 @@
+# Minimal multi-arch release Dockerfile consumed by GoReleaser v2 (dockers_v2).
+# GoReleaser pre-compiles CGO_ENABLED=0 static binaries into $TARGETPLATFORM/.
+FROM gcr.io/distroless/static-debian12:nonroot
+
+ARG TARGETPLATFORM
+
+COPY ${TARGETPLATFORM}/cfworker-online /usr/local/bin/cfworker-online
+COPY config.example.yaml /etc/cfworker-online/config.example.yaml
+
+EXPOSE 8788
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD ["/usr/local/bin/cfworker-online", "healthcheck", "--url", "http://127.0.0.1:8788/healthz"]
+
+ENTRYPOINT ["/usr/local/bin/cfworker-online"]
+CMD ["run", "-c", "/etc/cfworker-online/config.yaml"]

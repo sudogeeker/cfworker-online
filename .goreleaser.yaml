@@ -1,0 +1,125 @@
+version: 2
+
+project_name: cfworker-online
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: cfworker-online
+    main: ./cmd/cfworker-online
+    binary: cfworker-online
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - "-s -w -X github.com/sudogeeker/cfworker-online/internal/version.Version={{ .Version }} -X github.com/sudogeeker/cfworker-online/internal/version.Commit={{ .Commit }} -X github.com/sudogeeker/cfworker-online/internal/version.Date={{ .Date }}"
+    targets:
+      - linux_amd64
+      - linux_arm64
+      - darwin_amd64
+      - darwin_arm64
+      - windows_amd64
+      - windows_arm64
+
+archives:
+  - id: default
+    ids:
+      - cfworker-online
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - README.md
+      - LICENSE
+      - SPEC.md
+      - config.example.yaml
+      - cloudflared.example.yaml
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+dockers_v2:
+  - id: cfworker-online
+    ids:
+      - cfworker-online
+    dockerfile: Dockerfile.goreleaser
+    extra_files:
+      - config.example.yaml
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    images:
+      - "ghcr.io/{{ if .Env.GHCR_OWNER }}{{ tolower .Env.GHCR_OWNER }}{{ else }}sudogeeker{{ end }}/cfworker-online"
+    tags:
+      - "v{{ .Version }}"
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}{{ .Major }}.{{ .Minor }}{{ end }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    labels:
+      "org.opencontainers.image.title": "{{ .ProjectName }}"
+      "org.opencontainers.image.description": "Single-binary Go egress gateway for Cloudflare Workers over cloudflared with NIC binding and RFC 8484 DoH"
+      "org.opencontainers.image.url": "https://github.com/{{ if .Env.GHCR_OWNER }}{{ .Env.GHCR_OWNER }}{{ else }}sudogeeker{{ end }}/cfworker-online"
+      "org.opencontainers.image.source": "https://github.com/{{ if .Env.GHCR_OWNER }}{{ .Env.GHCR_OWNER }}{{ else }}sudogeeker{{ end }}/cfworker-online"
+      "org.opencontainers.image.version": "{{ .Version }}"
+      "org.opencontainers.image.created": "{{ .Date }}"
+      "org.opencontainers.image.revision": "{{ .FullCommit }}"
+      "org.opencontainers.image.licenses": "MIT"
+    annotations:
+      "index,manifest:org.opencontainers.image.title": "{{ .ProjectName }}"
+      "index,manifest:org.opencontainers.image.description": "Single-binary Go egress gateway for Cloudflare Workers over cloudflared with NIC binding and RFC 8484 DoH"
+      "index,manifest:org.opencontainers.image.source": "https://github.com/{{ if .Env.GHCR_OWNER }}{{ .Env.GHCR_OWNER }}{{ else }}sudogeeker{{ end }}/cfworker-online"
+      "index,manifest:org.opencontainers.image.version": "{{ .Version }}"
+      "index,manifest:org.opencontainers.image.revision": "{{ .FullCommit }}"
+      "index,manifest:org.opencontainers.image.licenses": "MIT"
+
+changelog:
+  sort: asc
+  use: github
+  groups:
+    - title: "Security"
+      regexp: '^.*?sec(\([[:word:]]+\))??!?:.+$'
+      order: 0
+    - title: "Features"
+      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+      order: 1
+    - title: "Bug Fixes"
+      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
+      order: 2
+    - title: "Docker & CI"
+      regexp: '^.*?(ci|build|docker)(\([[:word:]]+\))??!?:.+$'
+      order: 3
+    - title: "Other"
+      order: 999
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "Merge pull request"
+      - "Merge branch"
+
+release:
+  draft: false
+  prerelease: auto
+  mode: replace
+  footer: |
+    ### Container Image (GHCR)
+    ```bash
+    docker pull ghcr.io/{{ if .Env.GHCR_OWNER }}{{ tolower .Env.GHCR_OWNER }}{{ else }}sudogeeker{{ end }}/cfworker-online:v{{ .Version }}
+    ```
+
+    ### Verify Checksums
+    ```bash
+    sha256sum -c checksums.txt --ignore-missing
+    ```

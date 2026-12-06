@@ -1,0 +1,172 @@
+# cfworker-online configuration template
+# Supports ${ENV_VAR} expansion so secrets never need to be stored directly in YAML.
+
+server:
+  # Bind strictly to loopback; expose externally ONLY via outbound cloudflared.
+  listen: "127.0.0.1:8788"
+  read_timeout: "15s"
+  write_timeout: "60s"
+  idle_timeout: "60s"
+  max_concurrency: 12
+  # Optional GET /p/{host}/{path} reverse-proxy endpoint alongside POST /v1/fetch
+  enable_path_proxy: true
+  # Enable backward-compatible StudyLog /fetch-pdf and /fetch-meta aliases
+  enable_studylog_compat: true
+  # Hide host IP details from unauthenticated /healthz responses
+  minimal_healthz: true
+  log_level: "info"       # debug | info | warn | error
+  log_format: "json"      # json | text
+
+auth:
+  # Optional Cloudflare Access Zero Trust JWT verification (defense-in-depth beyond edge policy)
+  cloudflare_access:
+    enabled: false
+    team_domain: "https://your-team.cloudflareaccess.com"
+    audience_tag: "${CF_ACCESS_AUD}"
+
+  # Named client credentials (allows per-Worker token rotation & scoped allowlists)
+  clients:
+    - name: "studylog-worker"
+      bearer_token: "${CFWO_BEARER_TOKEN}"       # min 32 chars random secret
+      hmac_secret: "${CFWO_HMAC_SECRET}"         # optional but strongly recommended
+      hmac_skew_seconds: 60
+      rate_limit_rpm: 120
+      # Optional override; omit to inherit security.allowlist
+      # allowed_hosts: []
+
+egress:
+  # Run `cfworker-online ifaces` to inspect exact OS interface names:
+  # - Linux:   "eth0", "enp3s0", "ens18"
+  # - macOS:   "en0", "en1"
+  # - Windows: "Ethernet", "乙太網路", "WLAN"
+  interface: "Ethernet"
+
+  # Alternative to `interface`: pin an explicit local source IP address
+  source_ip: ""
+
+  # "ipv4" is recommended for campus networks whose journal subscriptions whitelist IPv4 only.
+  ip_family: "ipv4"       # ipv4 | ipv6 | dual
+
+  # If true, fail startup/requests instead of silently falling back to OS default route.
+  strict_bind: true
+
+  # Re-check NIC IP periodically to survive campus DHCP renewals
+  dhcp_refresh_interval: "30s"
+
+  connect_timeout: "10s"
+  tls_handshake_timeout: "10s"
+  response_header_timeout: "25s"
+  request_timeout: "45s"
+  user_agent: "cfworker-online/1.0 (+https://studylog.app)"
+
+  # Optional internal upstream proxy (prefer https:// or 127.0.0.1 to avoid LAN credential cleartext)
+  upstream_proxy: ""      # e.g. "https://user:pass@proxy.campus.edu:443"
+
+dns:
+  # Encrypt all outbound DNS resolution via RFC 8484 DoH (never trust local plaintext UDP/53).
+  mode: "doh"
+  strategy: "failover"    # failover | fastest
+  fail_closed: true       # Never silently fall back to OS UDP/53 when DoH fails
+
+  # Interface used to reach DoH servers:
+  # - "inherit": use egress.interface
+  # - "default": use OS default route (useful if campus NIC blocks 1.1.1.1:443)
+  # - "<iface>": explicit NIC name
+  egress_interface: "inherit"
+
+  cache:
+    min_ttl: "60s"
+    max_ttl: "3600s"
+    max_entries: 4096
+
+  doh_upstreams:
+    - name: "cloudflare"
+      url: "https://cloudflare-dns.com/dns-query"
+      bootstrap_ips: ["1.1.1.1", "1.0.0.1"]
+      timeout: "4s"
+    - name: "quad9"
+      url: "https://dns.quad9.net/dns-query"
+      bootstrap_ips: ["9.9.9.9", "149.112.112.112"]
+      timeout: "4s"
+    - name: "google"
+      url: "https://dns.google/dns-query"
+      bootstrap_ips: ["8.8.8.8", "8.8.4.4"]
+      timeout: "4s"
+
+  # Optional local DNS-to-DoH stub resolver so the host & cloudflared also use encrypted DNS.
+  local_stub:
+    enabled: false
+    listen_udp: "127.0.0.1:5353"
+    listen_tcp: "127.0.0.1:5353"
+
+  # Optional split-horizon rules for campus-internal domains only (still gated by security.allowlist)
+  split_rules: []
+  # - suffix: ".lib.campus.edu"
+  #   nameserver: "10.0.0.53:53"
+
+security:
+  mode: "allowlist"       # allowlist (recommended default)
+  require_https: true
+  block_private_ips: true # Enforced at dial time on resolved DoH IPs and every redirect hop
+  max_redirects: 5
+  max_response_bytes: 26214400   # 25 MiB
+
+  allowed_hosts:
+    # Open-access & Top CS/AI Conferences
+    - "arxiv.org"
+    - "export.arxiv.org"
+    - "www.usenix.org"
+    - "usenix.org"
+    - "proceedings.mlr.press"
+    - "openreview.net"
+    - "api2.openreview.net"
+    - "iclr.cc"
+    - "icml.cc"
+    - "neurips.cc"
+    - "proceedings.neurips.cc"
+    - "papers.nips.cc"
+    - "ojs.aaai.org"
+    - "openaccess.thecvf.com"
+    - "aclanthology.org"
+    - "jmlr.org"
+    - "www.jmlr.org"
+    - "vldb.org"
+    - "www.vldb.org"
+    - "drops.dagstuhl.de"
+    - "eprint.iacr.org"
+    # Scholarly Metadata & OA APIs
+    - "api.openalex.org"
+    - "content.openalex.org"
+    - "api.crossref.org"
+    - "api.semanticscholar.org"
+    - "api.unpaywall.org"
+    - "europepmc.org"
+    - "pmc.ncbi.nlm.nih.gov"
+    # Campus-Subscribed Academic Publishers
+    - "doi.org"
+    - "dx.doi.org"
+    - "dl.acm.org"
+    - "ieeexplore.ieee.org"
+    - "link.springer.com"
+    - "www.sciencedirect.com"
+    - "pdf.sciencedirectassets.com"
+    - "onlinelibrary.wiley.com"
+    - "www.nature.com"
+    - "www.science.org"
+    - "journals.aps.org"
+    - "epubs.siam.org"
+
+  # Hosts restricted to specific URL path prefixes
+  path_pinned_hosts:
+    - host: "raw.githubusercontent.com"
+      path_prefixes:
+        - "/mlresearch/"
+
+observability:
+  # Optional Prometheus metrics endpoint on loopback (disabled by default)
+  metrics:
+    enabled: false
+    path: "/metrics"
+    # Leave empty to serve on server.listen, or specify a dedicated loopback address (e.g. "127.0.0.1:9090")
+    listen: ""
+    require_auth: false
